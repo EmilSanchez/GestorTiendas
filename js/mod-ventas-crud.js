@@ -914,7 +914,17 @@ async function renderVentas() {
     // Incluye el cliente (usuario y nombre); sin distinguir tildes ni mayúsculas
     const _norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const q = _norm(s);
-    ventas = ventas.filter(v => _norm([v.id_ml, v.telefono, v.nota, v.cliente, v.nombre_cliente].join(' ')).includes(q));
+    // También por los envíos externos de la venta: número de guía nacional y producto
+    // escrito al registrar la guía
+    const envTexto = {};
+    try {
+      (await DB.envios_sky()).forEach(e => {
+        if (!e.num_venta) return;
+        envTexto[e.num_venta] = (envTexto[e.num_venta] || '') + ' ' + [e.num_guia, e.producto].join(' ');
+      });
+    } catch (e) {}
+    ventas = ventas.filter(v => _norm([v.id_ml, v.telefono, v.nota, v.cliente, v.nombre_cliente, v.producto,
+      envTexto[v.id_ml], v.id_ml !== v.id ? envTexto[v.id] : ''].join(' ')).includes(q));
   } else {
     // Sin búsqueda: aplicar filtros de período normalmente
     if (fDesde || fHasta) {
